@@ -153,6 +153,11 @@ void acia_init(struct acia *acia, struct machine *oric)
       acia_init_com(acia);
       break;
 #endif
+#ifdef BACKEND_MIDI
+    case ACIA_TYPE_MIDI:
+      acia_init_midi(acia);
+      break;
+#endif
     case ACIA_TYPE_NONE:
     default:
       if(oric->type == MACH_TELESTRAT)

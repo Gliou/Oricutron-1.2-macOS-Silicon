@@ -24,6 +24,7 @@ targets:
       - path: ../6551.c
       - path: ../6551_com.c
       - path: ../6551_loopback.c
+      - path: ../6551_midi.c
       - path: ../6551_modem.c
       - path: ../8912.c
       - path: ../avi.c
@@ -62,6 +63,8 @@ targets:
       - framework: ${ORIC_IOS_DEPS}/SDL2.framework
         embed: true
         codeSign: true
+      # Entrée MIDI de l'ACIA (6551_midi.c) - ajouté le 2026-12-06 by GliouCNR©70
+      - sdk: CoreMIDI.framework
     settings:
       base:
         PRODUCT_NAME: Oricutron

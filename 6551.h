@@ -90,12 +90,18 @@ enum
 #define BACKEND_COM
 #endif
 
+// Entrée MIDI (CoreMIDI) - ajouté le 2026-12-06 by GliouCNR©70
+#if defined(__APPLE__) && defined(ORICUTRON_SWIFT_HOST)
+#define BACKEND_MIDI
+#endif
+
 enum
 {
   ACIA_TYPE_NONE = 0,
   ACIA_TYPE_LOOPBACK,
   ACIA_TYPE_MODEM,
   ACIA_TYPE_COM,
+  ACIA_TYPE_MIDI,
 
   ACIA_TYPE_LAST
 };
@@ -146,5 +152,8 @@ SDL_bool acia_init_modem(struct acia* acia);
 #endif
 #ifdef BACKEND_COM
 SDL_bool acia_init_com(struct acia* acia);
+#endif
+#ifdef BACKEND_MIDI
+SDL_bool acia_init_midi(struct acia* acia);
 #endif
 

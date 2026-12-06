@@ -623,6 +623,10 @@ static void load_config(struct start_opts *sto, struct machine *oric)
         oric->aciabackendcfg = oric->aciabackend = ACIA_TYPE_NONE;
       else if(!strcasecmp("loopback", oric->aciabackendname))
         oric->aciabackendcfg = oric->aciabackend = ACIA_TYPE_LOOPBACK;
+#ifdef BACKEND_MIDI
+      else if(!strncasecmp("midi", oric->aciabackendname, 4))
+        oric->aciabackendcfg = oric->aciabackend = ACIA_TYPE_MIDI;
+#endif
       else if(!strncasecmp("modem", oric->aciabackendname, 5))
       {
 #ifdef BACKEND_MODEM
@@ -754,6 +758,10 @@ static void usage(int ret)
                             "                                  ex.:  Windows: \"com:115200,8,N,1,COM1\"\n"
                             "                                        Linux:   \"com:19200,8,N,1,/dev/ttyS0\"\n"
                             "                                                 \"com:115200,8,N,1,/dev/ttyUSB0\"\n"
+#endif
+#ifdef BACKEND_MIDI
+                            "                       \"midi[:name]\" - MIDI keyboard input (CoreMIDI), all sources or those\n"
+                            "                                        whose name contains <name>; use --serial_address 0x380 (LOCI)\n"
 #endif
                             "\n");
 
@@ -983,6 +991,14 @@ SDL_bool init(struct machine *oric, int argc, char* argv[])
               continue;
             else if(!strcasecmp("loopback", opt_arg))
               oric->aciabackendcfg = oric->aciabackend = ACIA_TYPE_LOOPBACK;
+#ifdef BACKEND_MIDI
+            else if(!strncasecmp("midi", opt_arg, 4))
+            {
+              strncpy(oric->aciabackendname, opt_arg, ACIA_BACKEND_NAME_LEN-1);
+              oric->aciabackendname[ACIA_BACKEND_NAME_LEN-1] = 0;
+              oric->aciabackendcfg = oric->aciabackend = ACIA_TYPE_MIDI;
+            }
+#endif
             else if(!strncasecmp("modem", opt_arg, 5))
             {
 #ifdef BACKEND_MODEM

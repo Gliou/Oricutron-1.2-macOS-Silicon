@@ -2,6 +2,7 @@
 #
 # build_app.sh — compile Oricutron (cœur C + couche Swift) en Oricutron.app pour macOS
 # Créé le 2026-11-04 by GliouCNR©70
+# Modifié le 2026-12-06 by GliouCNR©70 : entrée MIDI de l'ACIA (6551_midi.c, CoreMIDI)
 #
 # Usage :  macos/build_app.sh            (architecture de ce Mac)
 #          UNIVERSAL=1 macos/build_app.sh  (Apple Silicon + Intel)
@@ -57,7 +58,7 @@ SDL_HEADERS="$DEPS/SDL2.framework/Headers"
 
 # --- Sources --------------------------------------------------------------
 C_SOURCES=(
-  6502.c 6551.c 6551_com.c 6551_loopback.c 6551_modem.c 8912.c avi.c
+  6502.c 6551.c 6551_com.c 6551_loopback.c 6551_midi.c 6551_modem.c 8912.c avi.c
   disk.c disk_pravetz.c font.c gui.c joystick.c keyboard.c machine.c main.c
   monitor.c render_gl.c render_null.c render_sw.c render_sw8.c snapshot.c
   system_sdl.c tape.c ula.c via.c
@@ -111,7 +112,7 @@ for ARCH in "${ARCHS[@]}"; do
     -import-objc-header macos/Sources/Bridge.h \
     "${SWIFT_SOURCES[@]}" "$OBJ"/*.o \
     -F "$DEPS" -framework SDL2 -framework OpenGL -framework AppKit \
-    -framework CoreFoundation -framework UniformTypeIdentifiers \
+    -framework CoreFoundation -framework UniformTypeIdentifiers -framework CoreMIDI \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     -o "$BUILD/Oricutron-$ARCH"
   BINARIES+=("$BUILD/Oricutron-$ARCH")

@@ -185,6 +185,7 @@ static char* aciabackends[ACIA_TYPE_LAST] =
   "\x0e""Serial loopback $xxxx",
   "\x0e""Serial modem    $xxxx",
   "\x0e""Serial com      $xxxx",
+  "\x0e""Serial midi     $xxxx",
 };
 
 static char aciabackendlabel[32];
