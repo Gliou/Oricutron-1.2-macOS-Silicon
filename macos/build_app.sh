@@ -156,6 +156,17 @@ else
   cp XCode/Oricutron/Oricutron/winicon.icns "$APP/Contents/Resources/Oricutron.icns"
 fi
 
+# Icône des disquettes .dsk (dessinée par macos/make_disk_icon.swift)
+DISK_PNG="macos/Resources/OricDisk.png"
+[[ -f "$DISK_PNG" ]] || swift macos/make_disk_icon.swift "$DISK_PNG"
+ICONSET="$BUILD/OricDisk.iconset"
+rm -rf "$ICONSET"; mkdir -p "$ICONSET"
+for s in 16 32 128 256 512; do
+  sips -z $s $s "$DISK_PNG" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) "$DISK_PNG" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/OricDisk.icns"
+
 # --- Signature ad hoc (indispensable sur Apple Silicon) --------------------
 step "Signature"
 xattr -cr "$APP" 2>/dev/null || true

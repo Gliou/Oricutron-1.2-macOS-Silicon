@@ -36,12 +36,16 @@
 		<dict>
 			<key>CFBundleTypeName</key>
 			<string>Disquette Oric</string>
-			<key>CFBundleTypeExtensions</key>
-			<array><string>dsk</string><string>DSK</string></array>
+			<key>CFBundleTypeIconFile</key>
+			<string>OricDisk</string>
+			<!-- .dsk est souvent déjà typé par une autre app (ex. Virtual ][ : nl.xs4all.gp.virtualii.disk) :
+			     on revendique les deux types pour que l'icône et le double-clic suivent Oricutron. -->
+			<key>LSItemContentTypes</key>
+			<array><string>net.oricutron.dsk</string><string>nl.xs4all.gp.virtualii.disk</string></array>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
-			<string>Alternate</string>
+			<string>Owner</string>
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
@@ -62,6 +66,24 @@
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
 			<string>Alternate</string>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>net.oricutron.dsk</string>
+			<key>UTTypeDescription</key>
+			<string>Disquette Oric</string>
+			<key>UTTypeIconFile</key>
+			<string>OricDisk</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>dsk</string></array>
+			</dict>
 		</dict>
 	</array>
 	<key>NSHumanReadableCopyright</key>
