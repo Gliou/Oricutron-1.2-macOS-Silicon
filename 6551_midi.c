@@ -35,6 +35,8 @@
 **
 **  Modifié le 2026-12-06 by GliouCNR©70 : sortie MIDI - les octets que
 **  l'Oric écrit dans l'ACIA partent vers les claviers (demande d'identité).
+**  Modifié le 2026-12-06 by GliouCNR©70 : clavier débranché puis rebranché,
+**  ou remplacé par un autre - la liste des sources est relue chaque seconde.
 */
 
 #include "system.h"
@@ -87,8 +89,19 @@ static void midi_read_proc(const MIDIPacketList *list, void *readcon, void *srcc
   }
 }
 
+/* Sources déjà branchées : leur identifiant CoreMIDI et leur référence.
+** (Modifié le 2026-12-06 by GliouCNR©70 - la liste des sources est relue
+** chaque seconde par l'émulateur : un clavier débranché puis un autre
+** branché est relié tout seul, sans compter sur les avis de CoreMIDI, qui
+** n'arrivent pas toujours.) */
+#define MIDI_MAX_SRC 64
+static SInt32          conn_uid[MIDI_MAX_SRC];
+static MIDIEndpointRef conn_ref[MIDI_MAX_SRC];
+static int             conn_n = 0;
+static Uint32          midi_scan_ticks = 0;
+
 /* Branche une source si son nom correspond au filtre (vide = toutes). */
-static void midi_connect_source(MIDIEndpointRef src)
+static SDL_bool midi_connect_source(MIDIEndpointRef src)
 {
   if(midi_filter[0])
   {
@@ -100,27 +113,42 @@ static void midi_connect_source(MIDIEndpointRef src)
       CFRelease(name);
     }
     if(!strcasestr(cname, midi_filter))
-      return;
+      return SDL_FALSE;
   }
-  MIDIPortConnectSource(midi_inport, src, NULL);
+  return (MIDIPortConnectSource(midi_inport, src, NULL) == noErr) ? SDL_TRUE : SDL_FALSE;
 }
 
+/* Relit la liste des sources : branche les nouvelles, oublie les disparues. */
 static void midi_connect_all(void)
 {
+  SInt32          new_uid[MIDI_MAX_SRC];
+  MIDIEndpointRef new_ref[MIDI_MAX_SRC];
+  int new_n = 0, k;
   ItemCount n = MIDIGetNumberOfSources(), i;
-  for(i = 0; i < n; i++)
-    midi_connect_source(MIDIGetSource(i));
+  for(i = 0; i < n && new_n < MIDI_MAX_SRC; i++)
+  {
+    MIDIEndpointRef src = MIDIGetSource(i);
+    SInt32 uid = 0;
+    SDL_bool deja = SDL_FALSE;
+    MIDIObjectGetIntegerProperty(src, kMIDIPropertyUniqueID, &uid);
+    for(k = 0; k < conn_n; k++)
+      if(conn_uid[k] == uid && conn_ref[k] == src)
+        deja = SDL_TRUE;
+    if(deja || midi_connect_source(src))
+    {
+      new_uid[new_n] = uid;
+      new_ref[new_n] = src;
+      new_n++;
+    }
+  }
+  memcpy(conn_uid, new_uid, sizeof(SInt32) * new_n);
+  memcpy(conn_ref, new_ref, sizeof(MIDIEndpointRef) * new_n);
+  conn_n = new_n;
 }
 
-/* Un clavier branché après le démarrage est relié automatiquement. */
+/* Avis de CoreMIDI : rien à faire ici, la liste est relue chaque seconde. */
 static void midi_notify_proc(const MIDINotification *msg, void *refcon)
 {
-  if(msg->messageID == kMIDIMsgObjectAdded)
-  {
-    const MIDIObjectAddRemoveNotification *add = (const MIDIObjectAddRemoveNotification *)msg;
-    if(add->childType == kMIDIObjectType_Source)
-      midi_connect_source((MIDIEndpointRef)add->child);
-  }
 }
 
 static void midi_done(struct acia* acia)
@@ -139,7 +167,14 @@ static Uint8 midi_stat(Uint8 stat)
 
 static SDL_bool midi_has_byte(Uint8* data)
 {
-  unsigned int tail = __atomic_load_n(&midi_tail, __ATOMIC_RELAXED);
+  unsigned int tail;
+  Uint32 now = SDL_GetTicks();
+  if(now - midi_scan_ticks >= 1000)     /* un clavier de plus ou de moins ? */
+  {
+    midi_scan_ticks = now;
+    midi_connect_all();
+  }
+  tail = __atomic_load_n(&midi_tail, __ATOMIC_RELAXED);
   if(tail == __atomic_load_n(&midi_head, __ATOMIC_ACQUIRE))
     return SDL_FALSE;
   *data = midi_buf[tail];
