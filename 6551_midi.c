@@ -32,6 +32,9 @@
 **            serial_address = $380    (adresse de l'ACIA de la LOCI)
 **  Oricutron crée aussi une destination MIDI virtuelle « Oricutron » à
 **  laquelle n'importe quel logiciel du Mac peut envoyer des notes.
+**
+**  Modifié le 2026-12-06 by GliouCNR©70 : sortie MIDI - les octets que
+**  l'Oric écrit dans l'ACIA partent vers les claviers (demande d'identité).
 */
 
 #include "system.h"
@@ -58,6 +61,7 @@ static volatile unsigned int midi_tail = 0;   /* écrit par l'émulateur */
 
 static MIDIClientRef   midi_client = 0;
 static MIDIPortRef     midi_inport = 0;
+static MIDIPortRef     midi_outport = 0;
 static MIDIEndpointRef midi_virtual = 0;
 static char            midi_filter[ACIA_BACKEND_NAME_LEN] = "";
 
@@ -152,9 +156,115 @@ static SDL_bool midi_get_byte(Uint8* data)
   return SDL_TRUE;
 }
 
+/* --- Sortie MIDI (ajoutée le 2026-12-06 by GliouCNR©70) ---------------------
+** Les octets écrits par l'Oric dans l'ACIA sont regroupés en messages
+** complets, puis envoyés à toutes les destinations MIDI du Mac (sauf la
+** nôtre, et seulement celles du filtre s'il y en a un). Sert par exemple à la
+** demande d'identité F0 7E 7F 06 01 F7, à laquelle le clavier répond par son
+** fabricant et son modèle. */
+static Uint8 out_buf[256];
+static int   out_len = 0;
+static int   out_need = 0;               /* octets attendus pour finir le message */
+static Uint8 out_status = 0;             /* dernier octet d'état (running status) */
+
+static int midi_data_len(Uint8 status)
+{
+  switch(status & 0xF0)
+  {
+    case 0xC0: case 0xD0: return 1;
+    case 0xF0:
+      if(status == 0xF1 || status == 0xF3) return 1;
+      if(status == 0xF2) return 2;
+      return 0;
+    default:   return 2;
+  }
+}
+
+static SDL_bool midi_dest_ok(MIDIEndpointRef dst)
+{
+  CFStringRef name = NULL;
+  char cname[256] = "";
+  if(dst == midi_virtual)
+    return SDL_FALSE;
+  if(!midi_filter[0])
+    return SDL_TRUE;
+  if(MIDIObjectGetStringProperty(dst, kMIDIPropertyDisplayName, &name) == noErr && name)
+  {
+    CFStringGetCString(name, cname, sizeof(cname), kCFStringEncodingUTF8);
+    CFRelease(name);
+  }
+  return strcasestr(cname, midi_filter) ? SDL_TRUE : SDL_FALSE;
+}
+
+static void midi_send(const Uint8 *bytes, int len)
+{
+  Byte storage[512];
+  MIDIPacketList *list = (MIDIPacketList *)storage;
+  MIDIPacket *pkt = MIDIPacketListInit(list);
+  ItemCount n = MIDIGetNumberOfDestinations(), i;
+  pkt = MIDIPacketListAdd(list, sizeof(storage), pkt, 0, len, bytes);
+  if(!pkt || !midi_outport)
+    return;
+  for(i = 0; i < n; i++)
+  {
+    MIDIEndpointRef dst = MIDIGetDestination(i);
+    if(midi_dest_ok(dst))
+      MIDISend(midi_outport, dst, list);
+  }
+}
+
 static SDL_bool midi_put_byte(Uint8 data)
 {
-  /* Pas de sortie MIDI : l'octet est accepté et ignoré. */
+  if(data >= 0xF8)                       /* temps réel : envoyé tout seul */
+  {
+    midi_send(&data, 1);
+    return SDL_TRUE;
+  }
+  if(data == 0xF0)                       /* début de SysEx */
+  {
+    out_buf[0] = data;
+    out_len = 1;
+    out_need = -1;                       /* jusqu'à F7 */
+    out_status = 0;
+    return SDL_TRUE;
+  }
+  if(out_need < 0)                       /* dans un SysEx */
+  {
+    if(out_len < (int)sizeof(out_buf))
+      out_buf[out_len++] = data;
+    if(data == 0xF7)
+    {
+      midi_send(out_buf, out_len);
+      out_len = 0;
+      out_need = 0;
+    }
+    return SDL_TRUE;
+  }
+  if(data & 0x80)                        /* octet d'état */
+  {
+    out_status = (data < 0xF0) ? data : 0;
+    out_buf[0] = data;
+    out_len = 1;
+    out_need = midi_data_len(data);
+  }
+  else                                   /* donnée */
+  {
+    if(out_len == 0)
+    {
+      if(!out_status)
+        return SDL_TRUE;                 /* donnée sans état : ignorée */
+      out_buf[0] = out_status;
+      out_len = 1;
+      out_need = midi_data_len(out_status);
+    }
+    out_buf[out_len++] = data;
+    out_need--;
+  }
+  if(out_need == 0)
+  {
+    midi_send(out_buf, out_len);
+    out_len = 0;
+  }
   return SDL_TRUE;
 }
 
@@ -172,11 +282,15 @@ SDL_bool acia_init_midi(struct acia* acia)
       midi_client = 0;
       return acia_init_none(acia);
     }
+    MIDIOutputPortCreate(midi_client, CFSTR("Oricutron sortie"), &midi_outport);
     MIDIDestinationCreate(midi_client, CFSTR("Oricutron"), midi_read_proc, NULL, &midi_virtual);
     midi_connect_all();
   }
 
   midi_tail = midi_head;
+  out_len = 0;
+  out_need = 0;
+  out_status = 0;
   acia->done = midi_done;
   acia->stat = midi_stat;
   acia->has_byte = midi_has_byte;
