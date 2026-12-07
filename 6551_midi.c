@@ -1,6 +1,7 @@
 /*
-**  Oricutron
-**  Copyright (C) 2009-2014 Peter Gordon
+**  Oricutron - émulateur Oric, Copyright (C) 2009-2014 Peter Gordon
+**  6551_midi.c - Copyright (C) 2026 GliouCNR©70
+**  (licence GPL version 2, comme le reste d'Oricutron)
 **
 **  This program is free software; you can redistribute it and/or
 **  modify it under the terms of the GNU General Public License
@@ -37,6 +38,8 @@
 **  l'Oric écrit dans l'ACIA partent vers les claviers (demande d'identité).
 **  Modifié le 2026-12-06 by GliouCNR©70 : clavier débranché puis rebranché,
 **  ou remplacé par un autre - la liste des sources est relue chaque seconde.
+**  Modifié le 2026-12-07 by GliouCNR©70 : en-tête - le fichier n'est pas de
+**  Peter Gordon (auteur d'Oricutron), seule la licence est la sienne.
 */
 
 #include "system.h"
