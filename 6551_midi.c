@@ -38,8 +38,6 @@
 **  l'Oric écrit dans l'ACIA partent vers les claviers (demande d'identité).
 **  Modifié le 2026-12-06 by GliouCNR©70 : clavier débranché puis rebranché,
 **  ou remplacé par un autre - la liste des sources est relue chaque seconde.
-**  Modifié le 2026-12-07 by GliouCNR©70 : en-tête - le fichier n'est pas de
-**  Peter Gordon (auteur d'Oricutron), seule la licence est la sienne.
 */
 
 #include "system.h"
