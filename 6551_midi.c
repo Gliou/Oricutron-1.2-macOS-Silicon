@@ -38,6 +38,8 @@
 **  l'Oric écrit dans l'ACIA partent vers les claviers (demande d'identité).
 **  Modifié le 2026-12-06 by GliouCNR©70 : clavier débranché puis rebranché,
 **  ou remplacé par un autre - la liste des sources est relue chaque seconde.
+**  Modifié le 2026-12-07 by GliouCNR©70 : l'ACIA MIDI reste en place quand
+**  la machine est relancée (double-clic sur une disquette).
 */
 
 #include "system.h"
@@ -157,7 +159,14 @@ static void midi_done(struct acia* acia)
   /* Le client CoreMIDI reste ouvert (un seul par processus) ; on vide
   ** seulement la file pour repartir proprement. */
   midi_tail = midi_head;
-  acia_init_none(acia);
+  /* Pas acia_init_none : elle met aciabackend à « none », et l'ACIA MIDI
+  ** était perdue quand Oricutron relance la machine (double-clic sur une
+  ** .dsk : passage au Microdisc). On retire seulement nos fonctions. */
+  acia->done = NULL;
+  acia->stat = NULL;
+  acia->has_byte = NULL;
+  acia->get_byte = NULL;
+  acia->put_byte = NULL;
 }
 
 static Uint8 midi_stat(Uint8 stat)
