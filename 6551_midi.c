@@ -42,7 +42,8 @@
 **  la machine est relancée (double-clic sur une disquette).
 **  Modifié le 2026-12-07 by GliouCNR©70 : nom du clavier - quand l'Oric
 **  envoie une demande d'identité (F0 7E xx 06 01 F7), il reçoit aussi
-**  F0 7D 4E 4F 4D <nom en majuscules> F7, avec le nom que macOS donne au
+**  F0 7D 4E 41 4D 45 <nom en majuscules> F7 ("NAME" ; d'abord "NOM",
+**  modifié le 2026-12-09 by GliouCNR©70), avec le nom que macOS donne au
 **  clavier, comme le fait le firmware MIDI de la LOCI.
 */
 
@@ -177,7 +178,7 @@ static void midi_done(struct acia* acia)
 ** Préparé par le fil de l'émulateur (dans midi_put_byte), servi avant les
 ** octets du clavier, mais jamais au milieu d'un SysEx du clavier. */
 #define NOM_MAX 29
-static Uint8    nom_buf[NOM_MAX + 6];
+static Uint8    nom_buf[NOM_MAX + 7];
 static int      nom_len = 0, nom_pos = 0;
 static SDL_bool rx_sysex = SDL_FALSE;   /* flux du clavier dans un SysEx */
 
@@ -210,7 +211,7 @@ static void midi_prepare_name(void)
   else
     snprintf(tout, sizeof(tout), "%s", nom);
   nom_buf[0] = 0xF0; nom_buf[1] = 0x7D;
-  nom_buf[2] = 'N';  nom_buf[3] = 'O';  nom_buf[4] = 'M';
+  nom_buf[2] = 'N';  nom_buf[3] = 'A';  nom_buf[4] = 'M';  nom_buf[5] = 'E';
   for(i = 0; tout[i] && n < NOM_MAX; i++)
   {
     unsigned char c = (unsigned char)tout[i];
@@ -218,17 +219,17 @@ static void midi_prepare_name(void)
       c = ' ';                           /* accents : l'Oric n'a que l'ASCII */
     if(c >= 'a' && c <= 'z')
       c -= 32;
-    if(c == ' ' && (n == 0 || nom_buf[5 + n - 1] == ' '))
+    if(c == ' ' && (n == 0 || nom_buf[6 + n - 1] == ' '))
       continue;
-    nom_buf[5 + n++] = c;
+    nom_buf[6 + n++] = c;
   }
-  while(n && nom_buf[5 + n - 1] == ' ')
+  while(n && nom_buf[6 + n - 1] == ' ')
     n--;
   if(n == 0)
     return;
-  nom_buf[5 + n] = 0xF7;
+  nom_buf[6 + n] = 0xF7;
   nom_pos = 0;
-  nom_len = n + 6;
+  nom_len = n + 7;
 }
 
 static SDL_bool midi_name_ready(void)
