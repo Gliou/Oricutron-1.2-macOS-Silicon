@@ -40,6 +40,10 @@
 **  ou remplacé par un autre - la liste des sources est relue chaque seconde.
 **  Modifié le 2026-12-07 by GliouCNR©70 : l'ACIA MIDI reste en place quand
 **  la machine est relancée (double-clic sur une disquette).
+**  Modifié le 2026-12-07 by GliouCNR©70 : nom du clavier - quand l'Oric
+**  envoie une demande d'identité (F0 7E xx 06 01 F7), il reçoit aussi
+**  F0 7D 4E 4F 4D <nom en majuscules> F7, avec le nom que macOS donne au
+**  clavier, comme le fait le firmware MIDI de la LOCI.
 */
 
 #include "system.h"
@@ -169,6 +173,69 @@ static void midi_done(struct acia* acia)
   acia->put_byte = NULL;
 }
 
+/* --- Nom du clavier (ajouté le 2026-12-07 by GliouCNR©70) ------------------
+** Préparé par le fil de l'émulateur (dans midi_put_byte), servi avant les
+** octets du clavier, mais jamais au milieu d'un SysEx du clavier. */
+#define NOM_MAX 29
+static Uint8    nom_buf[NOM_MAX + 6];
+static int      nom_len = 0, nom_pos = 0;
+static SDL_bool rx_sysex = SDL_FALSE;   /* flux du clavier dans un SysEx */
+
+static void midi_cfstr(CFStringRef s, char *buf, int len)
+{
+  buf[0] = 0;
+  if(s)
+  {
+    CFStringGetCString(s, buf, len, kCFStringEncodingUTF8);
+    CFRelease(s);
+  }
+}
+
+static void midi_prepare_name(void)
+{
+  char nom[256] = "", fab[128] = "", tout[400];
+  CFStringRef s;
+  int i, n = 0;
+  if(conn_n == 0)
+    return;
+  s = NULL;
+  MIDIObjectGetStringProperty(conn_ref[0], kMIDIPropertyDisplayName, &s);
+  midi_cfstr(s, nom, sizeof(nom));
+  s = NULL;
+  MIDIObjectGetStringProperty(conn_ref[0], kMIDIPropertyManufacturer, &s);
+  midi_cfstr(s, fab, sizeof(fab));
+  /* "Akai LPK25 Wireless" contient déjà le fabricant : on ne le double pas */
+  if(fab[0] && strncasecmp(nom, fab, strlen(fab)) != 0)
+    snprintf(tout, sizeof(tout), "%s %s", fab, nom);
+  else
+    snprintf(tout, sizeof(tout), "%s", nom);
+  nom_buf[0] = 0xF0; nom_buf[1] = 0x7D;
+  nom_buf[2] = 'N';  nom_buf[3] = 'O';  nom_buf[4] = 'M';
+  for(i = 0; tout[i] && n < NOM_MAX; i++)
+  {
+    unsigned char c = (unsigned char)tout[i];
+    if(c < 0x20 || c > 0x7E)
+      c = ' ';                           /* accents : l'Oric n'a que l'ASCII */
+    if(c >= 'a' && c <= 'z')
+      c -= 32;
+    if(c == ' ' && (n == 0 || nom_buf[5 + n - 1] == ' '))
+      continue;
+    nom_buf[5 + n++] = c;
+  }
+  while(n && nom_buf[5 + n - 1] == ' ')
+    n--;
+  if(n == 0)
+    return;
+  nom_buf[5 + n] = 0xF7;
+  nom_pos = 0;
+  nom_len = n + 6;
+}
+
+static SDL_bool midi_name_ready(void)
+{
+  return (nom_pos < nom_len && !rx_sysex) ? SDL_TRUE : SDL_FALSE;
+}
+
 static Uint8 midi_stat(Uint8 stat)
 {
   /* Porteuse et DSR toujours présents (bits actifs à 0) */
@@ -184,6 +251,11 @@ static SDL_bool midi_has_byte(Uint8* data)
     midi_scan_ticks = now;
     midi_connect_all();
   }
+  if(midi_name_ready())
+  {
+    *data = nom_buf[nom_pos];
+    return SDL_TRUE;
+  }
   tail = __atomic_load_n(&midi_tail, __ATOMIC_RELAXED);
   if(tail == __atomic_load_n(&midi_head, __ATOMIC_ACQUIRE))
     return SDL_FALSE;
@@ -193,10 +265,20 @@ static SDL_bool midi_has_byte(Uint8* data)
 
 static SDL_bool midi_get_byte(Uint8* data)
 {
-  unsigned int tail = __atomic_load_n(&midi_tail, __ATOMIC_RELAXED);
+  unsigned int tail;
+  if(midi_name_ready())
+  {
+    *data = nom_buf[nom_pos++];
+    return SDL_TRUE;
+  }
+  tail = __atomic_load_n(&midi_tail, __ATOMIC_RELAXED);
   if(tail == __atomic_load_n(&midi_head, __ATOMIC_ACQUIRE))
     return SDL_FALSE;
   *data = midi_buf[tail];
+  if(*data == 0xF0)
+    rx_sysex = SDL_TRUE;
+  else if(*data >= 0x80 && *data < 0xF8)
+    rx_sysex = SDL_FALSE;               /* F7 ou autre octet d'état */
   __atomic_store_n(&midi_tail, (tail + 1) & (MIDI_BUF_SIZE-1), __ATOMIC_RELEASE);
   return SDL_TRUE;
 }
@@ -279,6 +361,9 @@ static SDL_bool midi_put_byte(Uint8 data)
       out_buf[out_len++] = data;
     if(data == 0xF7)
     {
+      /* Demande d'identité : on prépare aussi le nom du clavier */
+      if(out_len == 6 && out_buf[1] == 0x7E && out_buf[3] == 0x06 && out_buf[4] == 0x01)
+        midi_prepare_name();
       midi_send(out_buf, out_len);
       out_len = 0;
       out_need = 0;
@@ -333,6 +418,8 @@ SDL_bool acia_init_midi(struct acia* acia)
   }
 
   midi_tail = midi_head;
+  nom_len = nom_pos = 0;
+  rx_sysex = SDL_FALSE;
   out_len = 0;
   out_need = 0;
   out_status = 0;
