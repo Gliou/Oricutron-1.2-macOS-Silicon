@@ -7,6 +7,11 @@
 **  d'origine inserttape()/insertdisk(). Leur appel à filerequester() (Swift)
 **  récupère ce fichier sans afficher de dialogue : toute la logique d'origine
 **  (détection du type d'image, changement de machine…) est ainsi conservée.
+**
+**  Modifié le 2026-12-07 by GliouCNR©70 : une cassette ouverte par le Finder
+**  (double-clic, « Ouvrir avec ») ou glissée sur la fenêtre est aussi lancée,
+**  comme avec l'option -t : l'Oric est remis à zéro puis CLOAD"" est tapé.
+**  Avant, la cassette était seulement mise dans le lecteur.
 */
 
 #include <string.h>
@@ -28,6 +33,7 @@ extern SDL_bool microdiscrom_valid, jasminrom_valid;
 
 void inserttape(struct machine *oric, struct osdmenuitem *mitem, int dummy);
 void insertdisk(struct machine *oric, struct osdmenuitem *mitem, int drive);
+void resetoric(struct machine *oric, struct osdmenuitem *mitem, int dummy);
 
 /* Codes des commandes du menu natif (doivent correspondre à PlatformCocoa.swift) */
 enum { MACOS_CMD_TAPE = 1, MACOS_CMD_DISK0 = 2, MACOS_CMD_DISK1 = 3,
@@ -104,7 +110,15 @@ void macos_open_file(struct machine *oric, const char *file)
     if (disk_roms_ok(oric)) insertdisk(oric, NULL, 0);
   }
   else
+  {
     inserttape(oric, NULL, 0);   /* .tap, .ort, .wav… (inserttape détecte aussi les disquettes) */
+    /* une vraie cassette : on la lance, comme l'option -t */
+    if (detect_image_type((char *)file) == IMG_TAPE)
+    {
+      resetoric(oric, NULL, 0);
+      queuekeys("CLOAD\"\"\x0d");
+    }
+  }
 
   preset_file[0] = 0;
 }

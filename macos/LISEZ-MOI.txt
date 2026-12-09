@@ -63,7 +63,11 @@ Menu Fichier > Vérifier les ROMs… pour revoir la liste à tout moment.
   Glisser-déposer un fichier sur la fenêtre       (.tap, .dsk, .sna)
   Clic droit sur un fichier > Ouvrir avec > Oricutron
 
-  Cassette : tape  CLOAD""  puis Entrée dans l'Oric.
+  Cassette : ouverte par double-clic, « Ouvrir avec » ou glisser-déposer,
+  elle est lancée toute seule (l'Oric est remis à zéro, puis CLOAD"" est
+  tapé). Par le menu Fichier > Insérer une cassette…, elle est seulement
+  mise dans le lecteur : tape  CLOAD""  puis Entrée dans l'Oric.
+  (Modifié le 2026-12-07 by GliouCNR©70.)
 
   Clavier : par défaut, chaque touche du Mac actionne la touche située
   au même endroit sur le clavier de l'Oric (QWERTY). Sur un clavier
