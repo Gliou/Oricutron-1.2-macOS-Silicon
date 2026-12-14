@@ -224,6 +224,9 @@ void togglepalghost(struct machine *oric, struct osdmenuitem *mitem, int dummy);
 void togglescanlines(struct machine *oric, struct osdmenuitem *mitem, int dummy);
 void togglelightpen(struct machine *oric, struct osdmenuitem *mitem, int dummy);
 void toggleaciabackend(struct machine *oric, struct osdmenuitem *mitem, int dummy);
+#ifdef BACKEND_MIDI
+void togglemidi(struct machine *oric, struct osdmenuitem *mitem, int dummy);   // Modifié le 2026-12-14 by GliouCNR©70
+#endif
 void setoverclock(struct machine *oric, struct osdmenuitem *mitem, int dummy);
 void savesnap(struct machine *oric, struct osdmenuitem *mitem, int dummy);
 void loadsnap(struct machine *oric, struct osdmenuitem *mitem, int dummy);
@@ -314,6 +317,10 @@ struct osdmenuitem hwopitems[] = { { " Oric-1",                "1",    SDLK_1,  
   { " VSync hack",            NULL,   0,        togglevsynchack, 0, 0 },
   { " Lightpen",              NULL,   0,        togglelightpen,  0, 0 },
   { " Serial none          ", NULL,   0,        toggleaciabackend, 0, 0 },
+#ifdef BACKEND_MIDI
+  // Clavier MIDI sur l'ACIA, sans passer par oricutron.cfg - Modifié le 2026-12-14 by GliouCNR©70
+  { " MIDI keyboard $0380  ", NULL,   0,        togglemidi, 0, 0 },
+#endif
   { " CH376 (Telestrat)    ", NULL,   0,        togglech376, 0, 0 },
   { " Twilighte board    ", NULL,   0,        toggletwilighte, 0, 0 },
   //                                   { " Mouse",                 NULL,   0,        NULL,            0, 0 },
@@ -1592,6 +1599,45 @@ void toggleaciabackend(struct machine *oric, struct osdmenuitem *mitem, int dumm
   acia_init(&oric->tele_acia, oric);
 }
 
+#ifdef BACKEND_MIDI
+// Active ou coupe le clavier MIDI (CoreMIDI) sur la carte série ACIA 6551.
+// Activé : type « midi », à l'adresse du LOCI ($380) si la carte série n'était pas
+// déjà en MIDI ; coupé : la carte série revient au type et à l'adresse d'avant.
+// Ajouté le 2026-12-14 by GliouCNR©70
+static int midi_prev_backend = ACIA_TYPE_NONE;
+static int midi_prev_offset  = 0x31c;
+static char midilabel[32];
+
+static void set_midi_label(struct machine *oric)
+{
+  SDL_bool on = (oric->aciabackend == ACIA_TYPE_MIDI) ? SDL_TRUE : SDL_FALSE;
+  snprintf(midilabel, sizeof(midilabel), "%sMIDI keyboard $%.4X  ",
+           on ? "\x0e" : " ", on ? oric->aciaoffset : 0x380);
+  find_item_by_function(hwopitems, togglemidi)->name = midilabel;
+}
+
+void togglemidi(struct machine *oric, struct osdmenuitem *mitem, int dummy)
+{
+  if(oric->aciabackend == ACIA_TYPE_MIDI)
+  {
+    oric->aciabackend = (midi_prev_backend == ACIA_TYPE_MIDI) ? ACIA_TYPE_NONE : midi_prev_backend;
+    oric->aciaoffset  = midi_prev_offset;
+  }
+  else
+  {
+    midi_prev_backend = oric->aciabackend;
+    midi_prev_offset  = oric->aciaoffset;
+    oric->aciabackend = ACIA_TYPE_MIDI;
+    oric->aciaoffset  = 0x380;                                  // adresse de l'ACIA du LOCI
+    if(strncasecmp(oric->aciabackendname, "midi", 4) != 0)
+      strcpy(oric->aciabackendname, "midi");                    // tous les claviers MIDI
+  }
+
+  acia_init(&oric->tele_acia, oric);
+  setmenutoggles(oric);                                         // libellés Serial et MIDI
+}
+#endif
+
 // Toggle ch376 on/off
 void togglech376(struct machine *oric, struct osdmenuitem *mitem, int dummy)
 {
@@ -2396,6 +2442,9 @@ void setmenutoggles(struct machine *oric)
   }
   else
     find_item_by_function(hwopitems, toggleaciabackend)->name = aciabackends[oric->aciabackend];
+#ifdef BACKEND_MIDI
+  set_midi_label(oric);   // Modifié le 2026-12-14 by GliouCNR©70
+#endif
 
   if(oric->symbolsautoload)
     find_item_by_function(dbopitems, togglesymbolsauto)->name = "\x0e""Autoload symbols file";

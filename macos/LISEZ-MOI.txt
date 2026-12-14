@@ -89,6 +89,12 @@ Menu Fichier > Vérifier les ROMs… pour revoir la liste à tout moment.
   • Par caractère : comportement d'origine d'Oricutron.
   F1 : menu de l'émulateur (machine, vidéo, son, clavier…)
 
+  Clavier MIDI (ajouté le 2026-12-14 by GliouCNR©70) : F1 > Hardware options >
+  « MIDI keyboard $0380 » branche les claviers MIDI du Mac (CoreMIDI) sur la
+  carte série de l'Oric, à l'adresse $380 du LOCI. Décocher remet la carte
+  série comme avant. Pour démarrer directement avec le MIDI, mettre dans
+  oricutron.cfg :  serial = 'midi'  et  serial_address = $380
+
 
 4. SIGNALER UN PROBLÈME
 -----------------------
