@@ -191,7 +191,11 @@ static SDL_bool dojoyevent(SDL_Event *ev, struct machine *oric, Sint32 mode, Uin
       {
         SDL_COMPAT_KEY *kbtab = mode == JOYMODE_KB1? oric->kbjoy1 : oric->kbjoy2;
         int i, st = ev->type == SDL_KEYDOWN? 1 : 0;
-        for(i=0; i< JOYSTATE_LAST; i++)
+        // kbjoy1/kbjoy2 n'ont que 7 touches (haut, bas, gauche, droite, 3 tirs) :
+        // JOYSTATE_LAST (8) faisait lire kbjoy1[7], c'est-à-dire kbjoy2[0], et la
+        // touche « haut » du joystick 2 (W par défaut) était avalée par le joystick 1.
+        // Modifié le 2026-12-04 by GliouCNR©70
+        for(i=0; i < (int)(sizeof(oric->kbjoy1) / sizeof(oric->kbjoy1[0])); i++)
         {
           if(ev->key.keysym.sym == kbtab[i])
           {

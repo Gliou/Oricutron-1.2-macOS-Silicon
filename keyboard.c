@@ -118,11 +118,125 @@ enum
   MODKEY_MAX
 };
 
+/* Clavier à l'écran disposé en AZERTY (version macOS, mode Clavier « AZERTY »).
+   Ajouté le 2026-12-04 by GliouCNR©70.
+   Images affichées : gfx_atmoskbd_azerty.bmp (Atmos) et gfx_oric1kbd_azerty.bmp
+   (Oric-1, Oric-1 16K), fabriquées par macos/clavier_azerty.swift.
+   - Lettres : A<->Q, Z<->W, et M à la place de « ; » : l'emplacement envoie
+     la lettre qu'il montre (tableau azerty_letters).
+   - Chiffres et ponctuation : chaque touche montre en bas le caractère sans Maj
+     et en haut le caractère avec Maj, comme sur un Mac AZERTY. Un clic envoie
+     celui du bas, ou celui du haut si SHIFT est enfoncé ; SHIFT est ajouté ou
+     retiré si l'Oric en a besoin (ex. « & » = SHIFT + 7). Les caractères que
+     l'Oric n'a pas (§ ° _ ` ¨) ne tapent rien ; é è ç à ù donnent la lettre simple. */
+static const int azerty_letters[][2] = { {14, 28}, {28, 14}, {15, 41}, {41, 15}, {37, 47} };
+#define AZERTY_LETTERS_N ((int)(sizeof(azerty_letters) / sizeof(azerty_letters[0])))
+
+/* { touche, sans Maj : touche Oric + SHIFT voulu, avec Maj : touche Oric + SHIFT voulu }
+   SHIFT : 0 = relâché, 1 = enfoncé, -1 = laissé tel quel ; touche Oric 0 = rien. */
+struct azerty_vkey { int key; SDL_COMPAT_KEY plain; int plainshift; SDL_COMPAT_KEY shifted; int shiftedshift; };
+static const struct azerty_vkey azerty_vkeys[] =
+{
+  {  0, '7', 1,  '1', 0 },    /* &  1 */
+  {  1, 'e', 0,  '2', 0 },    /* é  2 */
+  {  2, '\'', 1, '3', 0 },   /* "  3 */
+  {  3, '\'', 0, '4', 0 },   /* '  4 */
+  {  4, '9', 1,  '5', 0 },    /* (  5 */
+  {  5, 0,   0,  '6', 0 },    /* §  6 */
+  {  6, 'e', 0,  '7', 0 },    /* è  7 */
+  {  7, '1', 1,  '8', 0 },    /* !  8 */
+  {  8, 'c', 0,  '9', 0 },    /* ç  9 */
+  {  9, 'a', 0,  '0', 0 },    /* à  0 */
+  { 10, '0', 1,  0,   0 },    /* )  ° */
+  { 11, '-', 0,  0,   0 },    /* -  _ */
+  { 12, 0,   0,  '-', 1 },    /* `  £ */
+  { 24, '6', 1,  0,   0 },    /* ^  ¨ */
+  { 25, '4', 1,  '8', 1 },    /* $  * */
+  { 38, 'u', 0,  '5', 1 },    /* ù  % */
+  { 47, ',', 0,  '/', 1 },    /* ,  ? */
+  { 48, ';', 0,  '.', 0 },    /* ;  . */
+  { 49, ';', 1,  '/', 0 },    /* :  / */
+  { 50, '=', 0,  '=', 1 },    /* =  + */
+};
+#define AZERTY_VKEYS_N ((int)(sizeof(azerty_vkeys) / sizeof(azerty_vkeys[0])))
+
+static SDL_bool kbd_azerty = SDL_FALSE;
+static SDL_bool azerty_vk_active = SDL_FALSE; /* le clic en cours est géré par azerty_vkeys */
+static SDL_COMPAT_KEY azerty_vk_down = 0;      /* touche Oric enfoncée par ce clic (0 = aucune) */
+static SDL_bool azerty_vk_forced = SDL_FALSE;  /* SHIFT a été forcé pour ce clic */
+
+void kbd_set_azerty_layout(SDL_bool on)
+{
+  int i;
+  kbd_azerty = on ? SDL_TRUE : SDL_FALSE;
+  for(i=0; i<AZERTY_LETTERS_N; i++)
+  {
+    int where = azerty_letters[i][0], which = azerty_letters[i][1];
+    kbd_atmos[where].keysim = keyMap[kbd_azerty ? which : where];
+    kbd_oric1[where].keysim = keyMap[kbd_azerty ? which : where];   // Oric-1 et Oric-1 16K
+  }
+}
+
+SDL_bool kbd_azerty_layout_on(void)
+{
+  return kbd_azerty;
+}
+
+static SDL_bool modKeyPressed_shift(int left);
+
+/* Clic sur une touche de caractère du clavier AZERTY : envoie le caractère montré.
+   Renvoie SDL_FALSE si cette touche n'est pas concernée (traitement normal). */
+static SDL_bool azerty_virtual_press(struct machine *oric, int num, SDL_bool shifted)
+{
+  int i;
+  if(!kbd_azerty) return SDL_FALSE;
+  for(i=0; i<AZERTY_VKEYS_N; i++)
+  {
+    if(azerty_vkeys[i].key != num) continue;
+    azerty_vk_active = SDL_TRUE;
+    azerty_vk_down   = shifted ? azerty_vkeys[i].shifted : azerty_vkeys[i].plain;
+    azerty_vk_forced = SDL_FALSE;
+    if(!azerty_vk_down) return SDL_TRUE;                /* caractère absent de l'Oric */
+    if((shifted ? azerty_vkeys[i].shiftedshift : azerty_vkeys[i].plainshift) >= 0)
+    {
+      SDL_bool want = (shifted ? azerty_vkeys[i].shiftedshift : azerty_vkeys[i].plainshift) ? SDL_TRUE : SDL_FALSE;
+      ay_keypress(&oric->ay, SDLK_LSHIFT, want);
+      ay_keypress(&oric->ay, SDLK_RSHIFT, SDL_FALSE);
+      azerty_vk_forced = SDL_TRUE;
+    }
+    ay_keypress(&oric->ay, azerty_vk_down, SDL_TRUE);
+    return SDL_TRUE;
+  }
+  return SDL_FALSE;
+}
+
+/* Relâche la touche d'un clic AZERTY et remet SHIFT comme les touches SHIFT affichées. */
+static SDL_bool azerty_virtual_release(struct machine *oric)
+{
+  if(!azerty_vk_active) return SDL_FALSE;
+  if(azerty_vk_down) ay_keypress(&oric->ay, azerty_vk_down, SDL_FALSE);
+  if(azerty_vk_forced)
+  {
+    ay_keypress(&oric->ay, SDLK_LSHIFT, modKeyPressed_shift(1));
+    ay_keypress(&oric->ay, SDLK_RSHIFT, modKeyPressed_shift(0));
+  }
+  azerty_vk_active = SDL_FALSE;
+  azerty_vk_down = 0;
+  azerty_vk_forced = SDL_FALSE;
+  return SDL_TRUE;
+}
+
 static SDL_COMPAT_KEY modKeys[MODKEY_MAX] = { SDLK_LCTRL, SDLK_LSHIFT, SDLK_RSHIFT, SDLK_LALT };
 static char* modKeyNames[MODKEY_MAX] = { "Ctrl", "Left shift", "Right shift", "Funct" };
 static const int modKeyMax = MODKEY_MAX;
 static SDL_bool modKeyPressed[MODKEY_MAX];
 static SDL_bool modKeyFakePressed[MODKEY_MAX];
+
+/* État des touches SHIFT du clavier affiché (pour le clavier AZERTY) */
+static SDL_bool modKeyPressed_shift(int left)
+{
+  return modKeyPressed[left ? MOD_LSHIFT : MOD_RSHIFT];
+}
 
 int kbd_init(struct machine *oric)
 {
@@ -334,6 +448,7 @@ static void do_release_sticky_keys(struct machine *oric)
 
 static void release_virtual_key(struct machine *oric, struct kbdkey *key, SDL_bool shifted)
 {
+  if(azerty_virtual_release(oric)) return;   // clavier AZERTY - Modifié le 2026-12-04 by GliouCNR©70
   switch(oric->type)
   {
     case MACH_PRAVETZ:
@@ -507,6 +622,10 @@ SDL_bool keyboard_event(SDL_Event *ev, struct machine *oric, SDL_bool *needrende
               case MACH_ORIC1_16K:
               case MACH_ATMOS:
               default:
+                // clavier AZERTY : la touche envoie le caractère qu'elle montre
+                // Modifié le 2026-12-04 by GliouCNR©70
+                if(((kbd == kbd_atmos) || (kbd == kbd_oric1)) && azerty_virtual_press(oric, current_key_num, lshifted || rshifted))
+                  break;
                 ay_keypress(&oric->ay, current_key->keysim, SDL_TRUE);
                 break;
             }

@@ -19,6 +19,11 @@ void macos_push_command(int code);
 void macos_set_keyboard_positional(int on);
 int macos_keyboard_positional(void);
 
+/// macos_glue.c : mode du clavier (0 par caractère, 1 par position, 2 AZERTY)
+/// Ajouté le 2026-12-04 by GliouCNR©70
+void macos_set_keyboard_mode(int mode);
+int macos_keyboard_mode(void);
+
 /// macos_glue.c : ouvre un fichier (.tap/.ort/.wav/.dsk/.sna) comme s'il était déposé sur la fenêtre
 void macos_push_open_file(const char *path);
 

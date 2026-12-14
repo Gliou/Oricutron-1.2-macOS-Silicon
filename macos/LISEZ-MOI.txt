@@ -69,10 +69,24 @@ Menu Fichier > Vérifier les ROMs… pour revoir la liste à tout moment.
   mise dans le lecteur : tape  CLOAD""  puis Entrée dans l'Oric.
   (Modifié le 2026-12-07 by GliouCNR©70.)
 
-  Clavier : par défaut, chaque touche du Mac actionne la touche située
-  au même endroit sur le clavier de l'Oric (QWERTY). Sur un clavier
-  AZERTY, A donne Q, Z donne W, M donne ; etc.
-  Menu Clavier > « Par caractère » pour revenir au comportement d'origine.
+  Clavier : trois modes, dans le menu Clavier.
+  • AZERTY (ce qui est écrit sur les touches du Mac) : l'Oric reçoit le
+    caractère tapé, comme dans un traitement de texte. A donne A, Maj+&
+    donne 1, ! donne !, Alt+Maj+( donne [. SHIFT est ajouté ou retiré tout
+    seul quand l'Oric en a besoin. Les accents donnent la lettre simple
+    (é donne E). Ctrl+lettre suit la lettre écrite (Ctrl+C arrête un
+    programme BASIC). Le clavier affiché sous l'écran passe lui aussi en
+    AZERTY, comme celui du Mac : & é " ' ( § è ! ç à ) - sur la rangée des
+    chiffres (1 à 0 avec SHIFT), ^ $ après le P, M ù après le L,
+    , ; : = après le N. Chaque touche cliquée tape ce qu'elle montre :
+    le caractère du bas, ou celui du haut si SHIFT est enfoncé. Les signes
+    que l'Oric n'a pas (§ ° _ ` ¨) ne tapent rien. Valable pour l'Atmos,
+    l'Oric-1 et l'Oric-1 16K. Les images sont fabriquées par
+    macos/clavier_azerty.swift. (Mode ajouté le 2026-12-04 by GliouCNR©70.)
+  • Par position : chaque touche du Mac actionne la touche située au
+    même endroit sur le clavier QWERTY de l'Oric (A donne Q, Z donne W,
+    M donne ; …). Pratique pour les jeux.
+  • Par caractère : comportement d'origine d'Oricutron.
   F1 : menu de l'émulateur (machine, vidéo, son, clavier…)
 
 
