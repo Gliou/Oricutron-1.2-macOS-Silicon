@@ -56,6 +56,7 @@
 #include "joystick.h"
 #include "tape.h"
 #include "keyboard.h"
+#include "msgbox.h"     // message « ROM manquante » - Modifié le 2026-12-04 by GliouCNR©70
 
 extern SDL_bool warpspeed, soundavailable, soundon;
 extern char diskpath[], diskfile[], filetmp[];
@@ -2247,9 +2248,82 @@ void setdrivetype(struct machine *oric, struct osdmenuitem *mitem, int type)
   setmenutoggles(oric);
 }
 
+/* Avant de changer de machine : les ROMs de la nouvelle machine existent-elles ?
+   Si l'une manque, on prévient et on garde la machine en cours, au lieu de quitter
+   Oricutron (init_machine échouerait après avoir arrêté la machine en cours).
+   Ajouté le 2026-12-04 by GliouCNR©70 */
+static const char *machine_name(int type)
+{
+  switch(type)
+  {
+    case MACH_ORIC1:     return "Oric-1";
+    case MACH_ORIC1_16K: return "Oric-1 16K";
+    case MACH_ATMOS:     return "Oric Atmos";
+    case MACH_TELESTRAT: return "Telestrat";
+    case MACH_PRAVETZ:   return "Pravetz 8D";
+  }
+  return "?";
+}
+
+static SDL_bool machine_roms_present(struct machine *oric, int type, char *msg, size_t msglen)
+{
+  char *need[8];
+  char missing[512] = "";
+  int n = 0, i, nmissing = 0;
+
+  switch(type)
+  {
+    case MACH_ORIC1:
+    case MACH_ORIC1_16K: need[n++] = oric1romfile; break;
+    case MACH_ATMOS:     need[n++] = atmosromfile; break;
+    case MACH_TELESTRAT:
+      for(i=0; i<8; i++)
+        if(telebankfiles[i][0]) need[n++] = telebankfiles[i];
+      break;
+    case MACH_PRAVETZ:   need[n++] = pravetzromfile[0]; break;
+  }
+
+  for(i=0; i<n; i++)
+  {
+    char path[1100];
+    const char *base;
+    SDL_RWops *f;
+
+    snprintf(path, sizeof(path), "%s.rom", need[i]);   // comme load_rom()
+    f = SDL_RWFromFile(path, "rb");
+    if(f) { SDL_RWclose(f); continue; }
+
+    base = strrchr(path, '/');
+    base = base ? base+1 : path;
+    nmissing++;
+    if(missing[0]) strncat(missing, ", ", sizeof(missing)-strlen(missing)-1);
+    strncat(missing, base, sizeof(missing)-strlen(missing)-1);
+  }
+
+  if(!missing[0]) return SDL_TRUE;
+
+  snprintf(msg, msglen,
+           "ROM manquante : impossible de passer en %s.\n\n"
+           "%s : %s\n\n"
+           "%s dans le dossier roms (menu Fichier > Ouvrir le dossier de donn\xc3\xa9""es), "
+           "puis r\xc3\xa9""essayez. L'\xc3\xa9""mulateur reste en %s.",
+           machine_name(type),
+           (nmissing > 1) ? "Fichiers absents" : "Fichier absent", missing,
+           (nmissing > 1) ? "Copiez-les" : "Copiez-le", machine_name(oric->type));
+  return SDL_FALSE;
+}
+
 void swapmach(struct machine *oric, struct osdmenuitem *mitem, int which)
 {
   int curr_drivetype;
+  char romsmsg[1024];
+
+  // ROM manquante : message au lieu de quitter - Modifié le 2026-12-04 by GliouCNR©70
+  if(!machine_roms_present(oric, which & 0xffff, romsmsg, sizeof(romsmsg)))
+  {
+    msgbox(oric, MSGBOX_OK, romsmsg);
+    return;
+  }
 
   curr_drivetype = oric->drivetype;
 
@@ -2271,6 +2345,8 @@ void swapmach(struct machine *oric, struct osdmenuitem *mitem, int which)
 #endif
   if(!init_machine(oric, which, which!=oric->type))
   {
+    // Modifié le 2026-12-04 by GliouCNR©70 : prévenir avant de quitter
+    msgbox(oric, MSGBOX_OK, "Impossible de d\xc3\xa9marrer cette machine (ROM illisible ou m\xc3\xa9moire insuffisante). Oricutron va se fermer.");
     shut(oric);
 #ifdef __ANDROID__
     error_printf("'init_machine' failed");

@@ -214,8 +214,9 @@ private final class MenuTarget: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
-    @objc func keyboardByPosition(_ sender: Any?)  { setKeyboardPositional(true) }
-    @objc func keyboardByCharacter(_ sender: Any?) { setKeyboardPositional(false) }
+    @objc func keyboardByPosition(_ sender: Any?)  { setKeyboardMode(.position) }
+    @objc func keyboardByCharacter(_ sender: Any?) { setKeyboardMode(.character) }
+    @objc func keyboardAzerty(_ sender: Any?)      { setKeyboardMode(.azerty) }   // Modifié le 2026-12-04 by GliouCNR©70
     @objc func openDataFolder(_ sender: Any?) {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Oricutron", isDirectory: true)
@@ -225,15 +226,18 @@ private final class MenuTarget: NSObject {
 
 private var menuInstalled = false
 private var romCheckDone = false
-private let keyboardPrefKey = "ClavierParPosition"
-private var keyboardItems: (position: NSMenuItem, character: NSMenuItem)?
+// Modes du menu Clavier (mêmes valeurs que dans macos_glue.c).
+// Mode AZERTY ajouté le 2026-12-04 by GliouCNR©70.
+private enum KeyboardMode: Int { case character = 0, position = 1, azerty = 2 }
+private let keyboardModePrefKey = "ClavierMode"
+private let keyboardPrefKey = "ClavierParPosition"     // ancien réglage (oui/non), relu une fois
+private var keyboardItems: [KeyboardMode: NSMenuItem] = [:]
 
 @MainActor
-private func setKeyboardPositional(_ on: Bool) {
-    UserDefaults.standard.set(on, forKey: keyboardPrefKey)
-    macos_set_keyboard_positional(on ? 1 : 0)
-    keyboardItems?.position.state = on ? .on : .off
-    keyboardItems?.character.state = on ? .off : .on
+private func setKeyboardMode(_ mode: KeyboardMode) {
+    UserDefaults.standard.set(mode.rawValue, forKey: keyboardModePrefKey)
+    macos_set_keyboard_mode(Int32(mode.rawValue))
+    for (m, item) in keyboardItems { item.state = (m == mode) ? .on : .off }
 }
 
 @MainActor
@@ -278,16 +282,27 @@ private func installFileMenu() {
     let byChar = NSMenuItem(title: "Par caractère (comportement d'origine)",
                             action: #selector(MenuTarget.keyboardByCharacter(_:)), keyEquivalent: "")
     byChar.target = MenuTarget.shared
+    let byAzerty = NSMenuItem(title: "AZERTY (ce qui est écrit sur les touches du Mac)",
+                              action: #selector(MenuTarget.keyboardAzerty(_:)), keyEquivalent: "")
+    byAzerty.target = MenuTarget.shared
+    byAzerty.toolTip = "L'Oric reçoit le caractère tapé sur le Mac : A donne A, Maj+& donne 1, ! donne !. SHIFT est ajouté ou retiré au besoin."
+    kbd.addItem(byAzerty)
     kbd.addItem(byPos)
     kbd.addItem(byChar)
-    keyboardItems = (byPos, byChar)
+    keyboardItems = [.azerty: byAzerty, .position: byPos, .character: byChar]
     let kbdItem = NSMenuItem(title: "Clavier", action: nil, keyEquivalent: "")
     kbdItem.submenu = kbd
     mainMenu.insertItem(kbdItem, at: min(2, mainMenu.items.count))
 
     let defaults = UserDefaults.standard
-    let positional = defaults.object(forKey: keyboardPrefKey) as? Bool ?? true
-    setKeyboardPositional(positional)
+    let mode: KeyboardMode
+    if let raw = defaults.object(forKey: keyboardModePrefKey) as? Int, let m = KeyboardMode(rawValue: raw) {
+        mode = m
+    } else {
+        let positional = defaults.object(forKey: keyboardPrefKey) as? Bool ?? true
+        mode = positional ? .position : .character
+    }
+    setKeyboardMode(mode)
 }
 
 @_cdecl("init_gui_native")

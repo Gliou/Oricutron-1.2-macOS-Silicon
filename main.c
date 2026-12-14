@@ -80,6 +80,8 @@ void macos_open_file(struct machine *oric, const char *file);
 void macos_menu_command(struct machine *oric, int code);
 SDL_Keycode macos_map_key(struct machine *oric, SDL_Scancode sc, SDL_Keycode sym);
 #ifndef __IPHONEOS__
+void macos_key_event(struct machine *oric, SDL_Event *ev);    // Modifié le 2026-12-04 by GliouCNR©70
+void macos_keyboard_frame(struct machine *oric);
 const char *macos_config_path(void);
 #endif
 #endif
@@ -1787,6 +1789,9 @@ void once_per_frame(struct machine *oric)
   int i;
 
   keyboard_frame(oric);   // Modifié le 2026-11-09 by GliouCNR©70
+#if defined(ORICUTRON_SWIFT_HOST) && !defined(__IPHONEOS__)
+  macos_keyboard_frame(oric);   // touches mortes du mode AZERTY - Modifié le 2026-12-04 by GliouCNR©70
+#endif
 
   if(oric->diskautosave)
   {
@@ -1917,9 +1922,16 @@ static void loop_handler(void* arg)
     do
     {
 #ifdef ORICUTRON_SWIFT_HOST
-      // macOS : clavier « par position » (voir macos_glue.c)
+#ifndef __IPHONEOS__
+      // macOS : clavier « par position » ou « AZERTY » (voir macos_glue.c)
+      // Modifié le 2026-12-04 by GliouCNR©70
+      if((event->type == SDL_KEYDOWN) || (event->type == SDL_KEYUP) || (event->type == SDL_TEXTINPUT))
+        macos_key_event(oric, event);
+#else
+      // iOS : clavier « par position » (voir ios/)
       if(((event->type == SDL_KEYDOWN) || (event->type == SDL_KEYUP)) && (oric->emu_mode == EM_RUNNING))
         event->key.keysym.sym = macos_map_key(oric, event->key.keysym.scancode, event->key.keysym.sym);
+#endif
 #endif
       switch(event->type)
       {

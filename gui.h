@@ -118,6 +118,8 @@ enum
 #ifndef WWW_NO_PRAVETZ
   GIMG_PRAVETZ_KEYBOARD,
 #endif
+  GIMG_ATMOS_KEYBOARD_AZERTY,   // clavier Atmos en AZERTY (macOS) - Modifié le 2026-12-04 by GliouCNR©70
+  GIMG_ORIC1_KEYBOARD_AZERTY,   // clavier Oric-1 en AZERTY (macOS) - Modifié le 2026-12-04 by GliouCNR©70
   NUM_GIMG
 };
 

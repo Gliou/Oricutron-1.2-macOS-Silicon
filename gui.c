@@ -114,8 +114,12 @@ struct guiimg gimgs[NUM_GIMG]  = { { IMAGEPREFIX"statusbar.bmp",              64
 #endif
   { IMAGEPREFIX"gfx_atmoskbd.bmp",   640, 240, NULL },
 #ifndef WWW_NO_PRAVETZ
-  { IMAGEPREFIX"gfx_pravetzkbd.bmp", 640, 240, NULL }
+  { IMAGEPREFIX"gfx_pravetzkbd.bmp", 640, 240, NULL },
 #endif
+  // Clavier Atmos disposé en AZERTY (mode Clavier « AZERTY » sur macOS),
+  // fabriqué par macos/clavier_azerty.swift - Modifié le 2026-12-04 by GliouCNR©70
+  { IMAGEPREFIX"gfx_atmoskbd_azerty.bmp", 640, 240, NULL },
+  { IMAGEPREFIX"gfx_oric1kbd_azerty.bmp", 640, 240, NULL }
 };
 
 SDL_bool soundavailable, soundon;
@@ -529,11 +533,13 @@ void draw_keyboard(struct machine *oric)
 #ifndef WWW_NO_ORIC1
       case MACH_ORIC1:
       case MACH_ORIC1_16K:
-        oric->render_gimg(GIMG_ORIC1_KEYBOARD, 0, 480);
+        // Clavier AZERTY en mode Clavier « AZERTY » (macOS) - Modifié le 2026-12-04 by GliouCNR©70
+        oric->render_gimg(kbd_azerty_layout_on() ? GIMG_ORIC1_KEYBOARD_AZERTY : GIMG_ORIC1_KEYBOARD, 0, 480);
         break;
 #endif
       default:
-        oric->render_gimg(GIMG_ATMOS_KEYBOARD, 0, 480);
+        // Clavier AZERTY en mode Clavier « AZERTY » (macOS) - Modifié le 2026-12-04 by GliouCNR©70
+        oric->render_gimg(kbd_azerty_layout_on() ? GIMG_ATMOS_KEYBOARD_AZERTY : GIMG_ATMOS_KEYBOARD, 0, 480);
         break;
     }
   }
@@ -2478,7 +2484,25 @@ SDL_bool init_gui(struct machine *oric, Sint32 rendermode)
 
   for(i=0; i<NUM_GIMG; i++)
   {
-    if(!gimg_load(&gimgs[i])) return SDL_FALSE;
+    if(!gimg_load(&gimgs[i]))
+    {
+      // Image AZERTY absente : on reprend le clavier d'origine plutôt que d'arrêter.
+      // Modifié le 2026-12-04 by GliouCNR©70
+      int orig = (i == GIMG_ATMOS_KEYBOARD_AZERTY) ? GIMG_ATMOS_KEYBOARD :
+#ifndef WWW_NO_ORIC1
+                 (i == GIMG_ORIC1_KEYBOARD_AZERTY) ? GIMG_ORIC1_KEYBOARD :
+#endif
+                 -1;
+      if((orig >= 0) && gimgs[orig].buf)
+      {
+        size_t n = gimgs[i].w * gimgs[i].h * 3;
+        if(!gimgs[i].buf) gimgs[i].buf = malloc(n);
+        if(!gimgs[i].buf) return SDL_FALSE;
+        memcpy(gimgs[i].buf, gimgs[orig].buf, n);
+        continue;
+      }
+      return SDL_FALSE;
+    }
   }
 
   set_render_mode(oric, rendermode);
